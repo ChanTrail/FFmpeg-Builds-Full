@@ -7,7 +7,7 @@ use crate::recipes::r;
 
 /// 配方表项 / recipe table entry
 pub fn recipe() -> Recipe {
-    let mut x = r("sdl2", "linux,mac", "sdl2", "--enable-sdl2", body);
+    let mut x = r("sdl2", "linux,mac,windows", "sdl2", "--enable-sdl2", body);
     x.src = include_str!("sdl2.rs");
     x
 }

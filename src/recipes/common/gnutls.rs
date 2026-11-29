@@ -8,7 +8,15 @@ use crate::sys;
 
 /// 配方表项 / recipe table entry
 pub fn recipe() -> Recipe {
-    let mut x = r("gnutls", "linux,mac", "gnutls", "--enable-gnutls", body);
+    // flags 扛 "-"（基础设施豁免）：mac 上 FFmpeg TLS 走
+    // securetransport（gnutls 特性 disable），但 librtmp/libcurl 仍链
+    // gnutls——若标 --enable-gnutls，disable 联动会在 mac 跳过本配方，
+    // 下游缺 TLS 后端暴毙 / flags carries "-" (the infrastructure
+    // exemption): FFmpeg's TLS on mac rides securetransport (the gnutls
+    // feature disabled), yet librtmp/libcurl still link gnutls — with
+    // --enable-gnutls here the skip-on-disable linkage would skip this
+    // recipe on mac and the dependents would die TLS-less
+    let mut x = r("gnutls", "linux,mac", "gnutls", "-", body);
     x.src = include_str!("gnutls.rs");
     x
 }

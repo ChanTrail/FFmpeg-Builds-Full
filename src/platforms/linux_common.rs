@@ -688,6 +688,9 @@ pub fn ffmpeg_plan() -> Result<crate::ffmpeg::ConfJob, String> {
     fsx::install_d(&build)?;
 
     let r = crate::features::resolve()?;
+    // 降级零容忍——enable 的库必须真的在，缺口响亮报错 / zero tolerance
+    // for degradation — enabled libs must actually be there, holes fail loud
+    r.deny_degraded()?;
     if !r.enabled.iter().any(|n| n == "gnutls") {
         return Err("gnutls is not enabled; the build would have no TLS backend".into());
     }

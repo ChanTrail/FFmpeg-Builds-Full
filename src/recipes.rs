@@ -281,4 +281,25 @@ mod tests {
             );
         }
     }
+
+    /// 配方旗标的特性名校验：--enable-X 的 X 必须在 FEATURES 已知表——
+    /// 笔误读作"永未声明=默认关"，disable 联动会永远跳过该配方，
+    /// 静默漏库 / validate the feature names in recipe flags: the X of
+    /// every --enable-X must land in the FEATURES known-table — a typo
+    /// reads "never declared = default off" and the skip-on-disable
+    /// linkage would skip the recipe forever, silently dropping the lib
+    #[test]
+    fn flags_known_features() {
+        for r in super::table() {
+            for tok in r.flags.split_whitespace() {
+                if let Some(f) = tok.strip_prefix("--enable-") {
+                    assert!(
+                        crate::features::FEATURES.iter().any(|x| x.name == f),
+                        "recipe {}: flag feature '{f}' is not a known FEATURES entry",
+                        r.name
+                    );
+                }
+            }
+        }
+    }
 }

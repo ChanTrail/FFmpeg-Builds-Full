@@ -10,8 +10,15 @@
 //!   key = FFmpeg configure feature name (must be a known feature)
 //! * base 恒 --enable（不再探测，也不允许出现在其他文件里）
 //!   base is unconditionally --enable (never probed, forbidden elsewhere)
-//! * enable 先做可用性探测，库缺失时 warn 降级为 --disable
-//!   "enable" is probed first; a missing library warns + degrades to --disable
+//! * enable 先做可用性探测，库缺失在建设流程里是硬错误——静默降级会
+//!   漏产特性还装无事发生（实证：windows 的 sdl2 配方门漏了 windows，
+//!   降级把缺口藏成了"正常"）。要关就显式 disable，这才是意图单源
+//!   / "enable" is probed first; a missing library is a hard error in
+//!   the build flow — silent degradation ships a short binary while
+//!   pretending all is well (empirical: the sdl2 recipe gate missed
+//!   windows and the degrade hid the hole as "normal"). To turn a
+//!   feature off, declare an explicit disable — the yaml is the single
+//!   source of intent
 //! * 已知特性没在任何文件出现 → --disable（默认全 disable 的严格语义）
 //!   every KNOWN feature absent from all files → --disable (strict default)
 //! * 同一键出现在两个位置 → 报错（禁止重复键；misc 每个键只解析本
@@ -282,6 +289,28 @@ impl Resolved {
             ))
         }
     }
+
+    /// 建设流程的降级零容忍：任何 enable 特性的探测失败都是配置缺陷
+    /// （配方门漏平台 / 探测规格错 / 平台栈缺件），不是可以装没看见
+    /// 的"正常"。真要关，在 features yaml 里显式 disable——意图单源
+    /// 在 yaml，不在库碰巧缺席 / zero tolerance for degradation in the
+    /// build flow: a failed probe on any enabled feature is a config
+    /// defect (a recipe gate missing the platform / a wrong probe spec
+    /// / a short platform stack), never a "normal" to look away from.
+    /// To genuinely turn a feature off, declare an explicit disable in
+    /// the features yaml — intent lives in the yaml, not in whatever
+    /// happens to be missing
+    pub fn deny_degraded(&self) -> Result<(), String> {
+        if self.degraded.is_empty() {
+            return Ok(());
+        }
+        Err(format!(
+            "enabled features failed their probes: {} — either fix the \
+             coverage (recipe targets / probe spec / platform stack) or \
+             explicitly disable the feature for this platform in features/*.yaml",
+            self.degraded.join(", ")
+        ))
+    }
 }
 
 /// 读 YAML 文件为单个文档 / load a YAML file as a single document
@@ -377,9 +406,15 @@ fn absorb_map(
     Ok(())
 }
 
-/// 载入并解析当前平台的特性集
-/// Load and resolve the feature set for the current platform
-pub fn resolve() -> Result<Resolved, String> {
+/// 当前平台的特性意图合并表：纯 yaml 声明（enable/disable + base 标记），
+/// 不做可用性探测。extras 引擎的"disable 联动跳过"只问意图——库还没
+/// 建出来时探测必然全灭，意图才是配方该不该构建的判据
+/// The merged feature-intent table for this platform: pure yaml intent
+/// (enable/disable + base flag), no availability probing. The extras
+/// engine's skip-on-disable linkage asks intent only — before the libs
+/// are built every probe fails by definition, so intent alone judges
+/// whether a recipe should build
+fn merged_intent() -> Result<BTreeMap<String, (bool, bool)>, String> {
     let e = sys::env();
     let dir = e.repo_root.join("features");
     let plat = e.plat();
@@ -437,7 +472,27 @@ pub fn resolve() -> Result<Resolved, String> {
             &mut insert,
         )?;
     }
+    Ok(map)
+}
 
+/// 当前平台的特性意图：name → enable（纯 yaml 声明，base 与显式键同为
+/// true；未声明的特性缺席于表——语义即默认 disable）。不探测、不看
+/// 前缀，建库前后都可用 / this platform's feature intent: name ->
+/// enable (pure yaml intent; base entries and explicit enables both
+/// read true; undeclared features are absent — semantically the default
+/// disable). No probing, no prefix state — valid before and after the
+/// libraries are built
+pub fn intent() -> Result<BTreeMap<String, bool>, String> {
+    Ok(merged_intent()?
+        .into_iter()
+        .map(|(n, (en, _base))| (n, en))
+        .collect())
+}
+
+/// 载入并解析当前平台的特性集
+/// Load and resolve the feature set for the current platform
+pub fn resolve() -> Result<Resolved, String> {
+    let map = merged_intent()?;
     let mut r = Resolved {
         flags: Vec::new(),
         enabled: Vec::new(),

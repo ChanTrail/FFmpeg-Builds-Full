@@ -11,6 +11,25 @@
 //!   (flags.txt still written for the record)
 //! * 不跑补丁环节——先保持干净源码构建
 //!   no patch phase — clean upstream sources only for now
+//!
+//! features 联动 / the features linkage:
+//! * 配方适用性 = targets 能力门 ∩ features 意图门。旗标形如
+//!   --enable-X 的配方，X 对本平台 disable（含未声明的默认关）即跳过
+//!   ——构建意图只在 features yaml 一处表达，不必两处同步
+//!   recipe applicability = the targets capability gate ∩ the features
+//!   intent gate. A recipe whose flag reads --enable-X is skipped when
+//!   X is disabled for this platform (undeclared counts as the default
+//!   disable) — build intent is written once in the features yaml,
+//!   no two-place synchronization
+//! * flags "-" 是基础设施豁免：被别的库依赖的配方（freetype→libass、
+//!   mbedtls→libssh、gnutls→libcurl…）必须扛 "-"——特性开关管的是
+//!   FFmpeg 用不用它，管不到别的库链不链它。误标 --enable-X 的下场：
+//!   特性一关，下游配方缺依赖暴毙
+//!   flags "-" is the infrastructure exemption: recipes other libs
+//!   depend on (freetype->libass, mbedtls->libssh, gnutls->libcurl...)
+//!   must carry "-" — the feature switch governs whether FFmpeg uses
+//!   the lib, never whether another lib links it. Mislabel one as
+//!   --enable-X and disabling the feature kills the dependents
 
 use crate::fsx;
 use crate::log;
@@ -197,6 +216,53 @@ pub fn applies(targets: &str) -> bool {
         let arch = it.next();
         (os == "all" || os == e.os.name()) && (arch.is_none() || arch == Some(e.arch.name()))
     })
+}
+
+/// disable 联动判定：配方旗标里 --enable-X 的每一个 X 对本平台都
+/// disable（未声明=默认关）时返回 Some（被关的特性名列表）——配方
+/// 不必构建。flags "-"（基础设施）与无 --enable 牌的配方永不跳过；
+/// 有一个特性仍 enable 就得建。intent 为 None（yaml 解析失败）时
+/// 一律不跳——宁可白建不可漏建，yaml 的错误会在 configure 前爆开
+/// skip-on-disable verdict: when EVERY --enable-X in the recipe's
+/// flags resolves to disabled for this platform (undeclared counts as
+/// the default disable), return Some(the disabled feature names) —
+/// the recipe need not build. flags "-" (infrastructure) and recipes
+/// without any --enable token never skip; one still-enabled feature
+/// means build. With intent None (yaml failed to parse) nothing is
+/// ever skipped — building needlessly beats building too little, and
+/// the yaml error blows up before configure anyway
+fn disabled_by_intent(r: &Recipe, intent: &Option<HashMap<String, bool>>) -> Option<Vec<String>> {
+    let intent = intent.as_ref()?;
+    let feats: Vec<&str> = r
+        .flags
+        .split_whitespace()
+        .filter_map(|t| t.strip_prefix("--enable-"))
+        .collect();
+    if feats.is_empty() {
+        return None;
+    }
+    // 不在 FEATURES 已知表的特性名（笔误）按不跳处理——cargo test 的
+    // flags_known_features 校验在测试期就抓住这类漂移 / feature names
+    // outside the FEATURES known-table (typos) never skip — the
+    // flags_known_features cargo test catches that drift at test time
+    let known: Vec<&str> = feats
+        .iter()
+        .copied()
+        .filter(|f| crate::features::FEATURES.iter().any(|x| x.name == *f))
+        .collect();
+    if known.is_empty() {
+        return None;
+    }
+    let off: Vec<String> = known
+        .iter()
+        .filter(|f| !intent.get(**f).copied().unwrap_or(false))
+        .map(|f| f.to_string())
+        .collect();
+    if off.len() == known.len() {
+        Some(off)
+    } else {
+        None
+    }
 }
 
 /// extras_provided：平台自带栈已把库装进前缀（pc 模块必须来自平台栈
@@ -421,6 +487,23 @@ pub fn run_all() -> Result<(), String> {
     let mut provided_set: HashSet<String> = HashSet::new();
 
     let table = crate::recipes::table();
+    // features 意图门：disable（含未声明）的特性不再构建对应配方——
+    // 意图只在 features yaml 一处表达。yaml 解析失败时降级为 None
+    // （不跳任何配方）——宁可白建，yaml 的错误会在 configure 前爆开
+    // the features intent gate: features disabled here (undeclared
+    // counts) skip their recipes — intent is written once in the
+    // features yaml. A yaml parse failure degrades to None (nothing
+    // skipped) — building needlessly beats building too little, and
+    // the yaml error blows up before configure anyway
+    let fintent = match crate::features::intent() {
+        Ok(m) => Some(m.into_iter().collect::<HashMap<String, bool>>()),
+        Err(e) => {
+            log::warn(&format!(
+                "features intent unavailable ({e}); skip-on-disable linkage off"
+            ));
+            None
+        }
+    };
     // 预取全部适用配方的源码——下载/CI 查询在后台并发，配方编译在
     // 前台串行；多源配方的附加源名一并登记（本平台清单里没有的键会被
     // 静默跳过）/ prefetch every applicable recipe's source — downloads
@@ -430,7 +513,7 @@ pub fn run_all() -> Result<(), String> {
     // platform's map are skipped quietly)
     let names: Vec<String> = table
         .iter()
-        .filter(|r| applies(r.targets))
+        .filter(|r| applies(r.targets) && disabled_by_intent(r, &fintent).is_none())
         .map(|r| r.name.to_string())
         .chain(
             [
@@ -460,12 +543,25 @@ pub fn run_all() -> Result<(), String> {
     // table, so borrow the names here first)
     let applicable: HashSet<String> = table
         .iter()
-        .filter(|r| applies(r.targets))
+        .filter(|r| applies(r.targets) && disabled_by_intent(r, &fintent).is_none())
         .map(|r| r.name.to_string())
         .collect();
 
     for r in table {
         if !applies(r.targets) {
+            continue;
+        }
+        // disable 联动：特性对本平台关闭的配方不构建、不记旗标——
+        // status 落 "skipped" 行供审计 / skip-on-disable linkage: a
+        // recipe whose feature is off here is neither built nor
+        // flag-recorded — a "skipped" status line stays for audit
+        if let Some(off) = disabled_by_intent(&r, &fintent) {
+            fsx::append_line(&status, &format!("{} skipped", r.name))?;
+            log::log(&format!(
+                "[extras] {}: skipped (feature {} disabled for this platform)",
+                r.name,
+                off.join(", ")
+            ));
             continue;
         }
         let okf = state.join(format!("{}.ok", r.name));
@@ -669,7 +765,7 @@ pub fn run_all() -> Result<(), String> {
     // table must not ride the snapshot forever
     for r in crate::recipes::table()
         .iter()
-        .filter(|r| applies(r.targets))
+        .filter(|r| applies(r.targets) && disabled_by_intent(r, &fintent).is_none())
     {
         crate::sources::wait_prefetch(r.name);
         if provided_set.contains(r.name) {
@@ -2144,4 +2240,65 @@ fn nm_undef(lib: &Path, sym: &str, dir: &Path) -> bool {
                 || l.trim() == format!("U {sym}")
                 || l.trim() == format!("U _{sym}")
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Recipe, disabled_by_intent};
+    use std::collections::HashMap;
+
+    /// 测试配方构造：只需 name/flags 两栏，其余填空 / test recipe
+    /// builder: only name and flags matter here, the rest stays empty
+    fn rec(name: &'static str, flags: &'static str) -> Recipe {
+        Recipe {
+            name,
+            targets: "all",
+            check: "-",
+            flags,
+            run: |_| Ok(()),
+            src: "",
+        }
+    }
+
+    /// intent 映射构造 / intent-map builder
+    fn intent(pairs: &[(&str, bool)]) -> Option<HashMap<String, bool>> {
+        Some(pairs.iter().map(|(n, v)| (n.to_string(), *v)).collect())
+    }
+
+    /// disable 联动判定矩阵 / the skip-on-disable verdict matrix
+    #[test]
+    fn skip_on_disable_matrix() {
+        // flags "-" 基础设施永不跳过 / "-" infrastructure never skips
+        assert!(disabled_by_intent(&rec("freetype", "-"), &intent(&[])).is_none());
+        // 特性 enable → 不跳 / enabled feature -> no skip
+        assert!(
+            disabled_by_intent(
+                &rec("x264", "--enable-libx264"),
+                &intent(&[("libx264", true)])
+            )
+            .is_none()
+        );
+        // 特性 disable → 跳 / disabled feature -> skip
+        assert!(
+            disabled_by_intent(
+                &rec("x264", "--enable-libx264"),
+                &intent(&[("libx264", false)])
+            )
+            .is_some()
+        );
+        // 未声明 = 默认关 → 跳 / undeclared = default off -> skip
+        assert!(disabled_by_intent(&rec("x264", "--enable-libx264"), &intent(&[])).is_some());
+        // 多旗标有一活口 → 不跳 / one survivor among several flags -> no skip
+        assert!(
+            disabled_by_intent(
+                &rec("multi", "--enable-libx264 --enable-libx265"),
+                &intent(&[("libx264", false), ("libx265", true)])
+            )
+            .is_none()
+        );
+        // FEATURES 表外名（笔误）→ 不跳 / names outside FEATURES (typos) -> no skip
+        assert!(disabled_by_intent(&rec("typo", "--enable-nosuchfeature"), &intent(&[])).is_none());
+        // intent None（yaml 炸）→ 不跳 / intent None (yaml broken) -> no skip
+        assert!(disabled_by_intent(&rec("x264", "--enable-libx264"), &None).is_none());
+    }
 }

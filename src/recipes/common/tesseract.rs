@@ -49,6 +49,37 @@ fn body(ctx: &Ctx) -> Result<(), String> {
     ] {
         fsx::sed_i(pat, &cm, &src)?;
     }
+    // Windows ARM64 的 CMAKE_SYSTEM_PROCESSOR 是大写 "ARM64"，而上游
+    // 检测链只匹配小写 arm64/aarch64 ——落入 else 分支后 HAVE_NEON=FALSE，
+    // NEON 实现文件（dotproductneon/functionsneon/intsimdmatrixneon）不
+    // 参与编译；但 simddetect.cpp 依编译器宏 __aarch64__ 无条件引用 NEON
+    // 符号，链接 libtesseract 时 TanhVectorNEON/DotProductNEON 等全部未定
+    // 义，FFmpeg configure 链接测试失败丢库。大小写修正对其它平台是纯增
+    // 量、无副作用（上游 main 至今未修，钉版源码必须命中否则报错）/
+    // Windows ARM64 reports CMAKE_SYSTEM_PROCESSOR as uppercase "ARM64"
+    // while upstream's detection chain only matches lowercase arm64/aarch64
+    // — falling into the else branch with HAVE_NEON=FALSE, so the NEON
+    // implementation files (dotproductneon/functionsneon/intsimdmatrixneon)
+    // never compile; yet simddetect.cpp references NEON symbols
+    // unconditionally via the compiler macro __aarch64__, leaving
+    // TanhVectorNEON/DotProductNEON etc. undefined at libtesseract link
+    // time and failing FFmpeg's configure probe. The case fix is a pure
+    // no-op superset elsewhere (upstream main is still unfixed; the pinned
+    // source must match or we fail loudly)
+    let neon_fixed = r#"elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|ARM64|aarch64.*|AARCH64.*")"#;
+    if !fsx::contains(&cm, neon_fixed) {
+        fsx::replace_in(
+            &cm,
+            r#"elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64.*|AARCH64.*")"#,
+            neon_fixed,
+        )?;
+        if !fsx::contains(&cm, neon_fixed) {
+            return Err(
+                "tesseract: ARM64 NEON detection patch did not apply — upstream CMakeLists.txt changed?"
+                    .into(),
+            );
+        }
+    }
     // M_PI 在严格 -std=c++20 + mingw 头文件下要 _USE_MATH_DEFINES 才
     // 现身（baseapi.cpp:2284 裸用它）；其它平台定义了也不碍事 /
     // M_PI only appears with _USE_MATH_DEFINES under strict -std=c++20
