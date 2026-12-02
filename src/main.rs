@@ -81,6 +81,10 @@ FFmpeg-Builds-Full — FFmpeg 静态构建驱动 / static FFmpeg build driver
   GITHUB_TOKEN / GH_TOKEN、GITLAB_TOKEN / GL_TOKEN
                    git 源 CI 查询提额、私有实例 / git-source CI quota, private instances
   HTTPS_PROXY 等   代理变量，reqwest 原生支持 / proxy vars, natively honoured
+  FFBUILD_REPO_ROOT
+                   仓库根显式覆盖；缺省从当前目录/驱动位置向上自动探测 /
+                   explicit repository-root override; by default auto-detected
+                   upward from the cwd / driver location
   FFBUILD_CHILD / FFMPEG_GDB
                    内部管道变量（父子进程通信），非用户旋钮 /
                    internal plumbing (parent<->child IPC), not user knobs"

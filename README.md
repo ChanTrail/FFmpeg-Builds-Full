@@ -280,7 +280,7 @@ FFmpeg-Builds-Full <build|build-all|packages|extras|ffmpeg|package|save-deps|smo
 - **手动**：Actions → "Scheduled FFmpeg Build" → "Run workflow"，可选 `publish` 是否发布。
 - **驱动命令行选项**（`FFmpeg-Builds-Full <命令> [选项]`，全部支持 `--opt=value` 与 `--opt value` 两种写法）：`--work`/`--dist`/`--msys2`（路径）、`--repo`/`--ref`/`--sha`（钉源码——仓源与 ref 的事实源是 `sources/base.yaml` 的 `ffmpeg:` 键：主仓 `git://git.ffmpeg.org/ffmpeg.git` 失败按 `mirrors:` 顺序兜底，`--repo` 显式指定则单仓无回退）、`--mirror`（pacman 换源：ustc/tuna/aliyun/repo，短写 `-m`）、`--jobs`（并行数）、`--debug`（-g3 + 零优化 + 留符号）、`--shared`（共享构建，见下）、`--ccache`。每个选项透传成同名环境变量（`--work`→`FFBUILD_WORK` 等），CI workflow 直传 env 与命令行等效。
 - **共享构建开关**：`--shared`（或 env `FFBUILD_SHARED` 非空）时产物翻转为共享形态（`--enable-shared --disable-static`）——`bin/` 内多出 `av*.dll`/`lib*.so.N`/`lib*.dylib` 并与可执行文件旁位自解析（Windows 靠 PE 目录搜索、macOS 靠 `@loader_path`、Linux 靠 patchelf 打的 `$ORIGIN`，均无需环境变量）；产物名带 `-shared` 后缀。依赖仍是静态库整体编入共享库，不额外发散 DLL/so。Linux/macOS 的依赖库一律 `-fPIC` 编译（x86_64/arm64 上代价≈0），同一份 deps 快照静态/共享通吃；macOS 产物依旧无法"全共享"——系统框架（VideoToolbox 等）永远是动态依赖。
-- **纯环境变量**：`GITHUB_TOKEN`/`GH_TOKEN` 与 `GITLAB_TOKEN`/`GL_TOKEN`（git 源 CI 查询提额/私有实例，密钥走 env 不进命令行）、`HTTPS_PROXY` 等代理变量（reqwest 原生支持）；`FFBUILD_CHILD`/`FFMPEG_GDB` 为父子进程内部管道变量，非用户旋钮。
+- **纯环境变量**：`FFBUILD_REPO_ROOT`（仓库根显式覆盖；缺省先从当前目录向上、再从驱动程序所在目录向上自动探测，发布版二进制不依赖编译机路径）、`GITHUB_TOKEN`/`GH_TOKEN` 与 `GITLAB_TOKEN`/`GL_TOKEN`（git 源 CI 查询提额/私有实例，密钥走 env 不进命令行）、`HTTPS_PROXY` 等代理变量（reqwest 原生支持）；`FFBUILD_CHILD`/`FFMPEG_GDB` 为父子进程内部管道变量，非用户旋钮。
 
 ## 注意事项
 

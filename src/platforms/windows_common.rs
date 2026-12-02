@@ -129,7 +129,10 @@ pub fn init_env(arch: Arch) -> Result<(), String> {
         child_path.push(';');
         child_path.push_str(&ghdir.to_string_lossy());
     }
-    let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    // 仓库根必须运行态探测——发布版驱动不能吃编译机路径 / the
+    // repository root must be discovered at runtime — a released driver
+    // cannot consume the build machine's path
+    let repo_root = sys::repo_root()?;
     let work = sys::env_dir(
         "FFBUILD_WORK",
         repo_root.join(format!("ffmpeg-windows-{}", arch.name())),

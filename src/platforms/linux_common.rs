@@ -29,7 +29,10 @@ pub fn init_env(arch: Arch) -> Result<(), String> {
         .map(PathBuf::from)
         .find(|p| p.is_file())
         .ok_or("bash not found")?;
-    let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    // 仓库根必须运行态探测——发布版驱动不能吃编译机路径 / the
+    // repository root must be discovered at runtime — a released driver
+    // cannot consume the build machine's path
+    let repo_root = sys::repo_root()?;
     let work = sys::env_dir(
         "FFBUILD_WORK",
         PathBuf::from(format!("/ffmpeg-linux-{}", arch.name())),

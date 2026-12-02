@@ -199,7 +199,12 @@ pub fn smoke_env() {
             .unwrap_or(4),
         work,
         dist: std::env::temp_dir(),
-        repo_root: PathBuf::from(env!("CARGO_MANIFEST_DIR")),
+        // smoke 不读清单：仓库根探测失败时退当前目录即可，干净
+        // verify runner 上没有 checkout 也不影响二进制冒烟 / smoke
+        // never reads manifests: when repository-root discovery fails
+        // the cwd is enough — clean verification runners need no
+        // checkout to smoke-test binaries
+        repo_root: repo_root().unwrap_or_else(|_| std::env::current_dir().unwrap_or_default()),
         child_path: std::env::var("PATH").unwrap_or_default(),
         inside_msys: false,
     });
@@ -233,6 +238,106 @@ pub fn env_dir(var: &str, default: PathBuf) -> PathBuf {
             }
         })
         .unwrap_or(default)
+}
+
+/// 判断候选目录是否具备驱动运行所需的仓库清单形态：packages/ 目录
+/// 加 features/base.yaml 与 sources/base.yaml 两个基础清单。Cargo.toml
+/// 刻意不作判据——发布版驱动运行时只需要清单，不要求源码树完整。
+/// Check whether a candidate directory has the manifest shape the driver
+/// needs at runtime: a packages/ directory plus the base manifests
+/// features/base.yaml and sources/base.yaml. Cargo.toml is deliberately
+/// not required — a released driver only needs the manifests, not a
+/// complete source tree.
+///
+/// Params：
+/// - `p`: `&Path` 候选仓库根 / candidate repository root
+fn looks_like_repo_root(p: &Path) -> bool {
+    p.join("packages").is_dir()
+        && p.join("features").join("base.yaml").is_file()
+        && p.join("sources").join("base.yaml").is_file()
+}
+
+/// 从起始目录一路向祖先查找仓库根；命中第一个具备清单形态的目录即
+/// 返回。覆盖"在仓库子目录里调用"与"驱动放在 <repo>/driver 下"两种
+/// 常见布局。
+/// Walk upward from a starting directory looking for the repository
+/// root; the first directory carrying the manifest shape wins. This
+/// covers both "invoked from a subdirectory of the checkout" and
+/// "driver placed under <repo>/driver".
+///
+/// Params：
+/// - `start`: `&Path` 向上查找的起始目录 / starting directory for the upward search
+fn repo_root_upwards(start: &Path) -> Option<PathBuf> {
+    start
+        .ancestors()
+        .find(|p| looks_like_repo_root(p))
+        .map(Path::to_path_buf)
+}
+
+/// 纯候选版仓库根解析：显式覆盖最优先，其次当前目录祖先，最后可执行
+/// 文件所在目录祖先。显式覆盖必须具备清单形态——错别字路径在第一步
+/// 就响亮报错，而不是等到某个清单读取时才爆炸。
+/// Pure candidate-based repository-root resolution: an explicit override
+/// wins first, then the current directory's ancestors, then the
+/// executable's ancestors. The override must carry the manifest shape —
+/// a typo fails loudly right here instead of exploding later in some
+/// manifest reader.
+///
+/// Params：
+/// - `override_root`: `Option<PathBuf>` FFBUILD_REPO_ROOT 显式覆盖 / explicit FFBUILD_REPO_ROOT override
+/// - `cwd`: `&Path` 进程当前目录 / process current directory
+/// - `exe`: `Option<&Path>` 当前可执行文件路径 / current executable path
+fn select_repo_root(
+    override_root: Option<PathBuf>,
+    cwd: &Path,
+    exe: Option<&Path>,
+) -> Result<PathBuf, String> {
+    if let Some(p) = override_root.filter(|p| !p.as_os_str().is_empty()) {
+        if looks_like_repo_root(&p) {
+            return Ok(p);
+        }
+        return Err(format!(
+            "FFBUILD_REPO_ROOT={} does not look like a repository root (need packages/, features/base.yaml, sources/base.yaml)",
+            p.display()
+        ));
+    }
+    if let Some(p) = repo_root_upwards(cwd) {
+        return Ok(p);
+    }
+    if let Some(p) = exe.and_then(|x| x.parent()).and_then(repo_root_upwards) {
+        return Ok(p);
+    }
+    Err(format!(
+        "repository root not found — run from a checkout, place the driver inside it, or set FFBUILD_REPO_ROOT (cwd={}, exe={})",
+        cwd.display(),
+        exe.map(|p| p.display().to_string())
+            .unwrap_or_else(|| "<unknown>".into())
+    ))
+}
+
+/// 运行态仓库根探测。绝不使用 env!("CARGO_MANIFEST_DIR")：那是编译机
+/// 上的源码路径，会被逐字烤进发布二进制；scheduled 的 windows-arm64
+/// 实证过这条鬼路径——驱动编译时 checkout 在 C:\a，运行时 runner 的
+/// checkout 在 D:\a，packages/windows.yaml 明明在仓库里却被读到 C: 盘
+/// 报 no such package manifest。运行态只认现场证据：FFBUILD_REPO_ROOT
+/// 显式覆盖 → 当前目录及其祖先 → 可执行文件所在目录及其祖先。
+/// Runtime repository-root discovery. Never use
+/// env!("CARGO_MANIFEST_DIR"): that is the build machine's source path,
+/// baked verbatim into released binaries — scheduled windows-arm64 is
+/// the empirical casualty: the driver was compiled with the checkout on
+/// C:\a while the runner checked out on D:\a, so packages/windows.yaml
+/// existed in the repo yet was sought on C: as "no such package
+/// manifest". Runtime discovery trusts only on-the-scene evidence:
+/// FFBUILD_REPO_ROOT -> the current directory and ancestors -> the
+/// executable's directory and ancestors.
+pub fn repo_root() -> Result<PathBuf, String> {
+    let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
+    let exe = std::env::current_exe().ok();
+    select_repo_root(
+        std::env::var_os("FFBUILD_REPO_ROOT").map(PathBuf::from),
+        &cwd,
+        exe.as_deref(),
+    )
 }
 
 /// FFBUILD_CCACHE 非空时给编译器名加 "ccache " 前缀——显式调用模式，
@@ -1126,4 +1231,131 @@ pub fn human_size(b: u64) -> String {
 /// a 400-char one-line digest; this is the verbatim tail)
 pub fn log_tail(logfile: &Path, max_lines: usize) -> String {
     tail_lines(&crate::fsx::read(logfile), max_lines)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{looks_like_repo_root, select_repo_root};
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// 临时目录序号：测试并行时每个夹具都有唯一根 / temp-dir sequence:
+    /// every fixture gets a unique root while tests run in parallel
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+
+    /// 自动清理的临时目录夹具 / self-cleaning temporary directory fixture
+    struct TempTree(PathBuf);
+
+    impl TempTree {
+        /// 新建唯一临时目录 / create a unique temporary directory
+        fn new() -> Self {
+            let n = NEXT.fetch_add(1, Ordering::Relaxed);
+            let p = std::env::temp_dir()
+                .join(format!("ffbuild-repo-root-test-{}-{n}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&p);
+            std::fs::create_dir_all(&p).unwrap();
+            Self(p)
+        }
+
+        /// 取临时目录路径 / borrow the temporary directory path
+        fn path(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    impl Drop for TempTree {
+        /// 清理临时目录；测试 panic 时也尽力删除 / remove the temporary
+        /// directory; best-effort even when the test panics
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// 造最低限度的运行态仓库形态：packages/ + features/base.yaml +
+    /// sources/base.yaml / create the minimum runtime repository shape:
+    /// packages/ + features/base.yaml + sources/base.yaml
+    ///
+    /// Params：
+    /// - `root`: `&Path` 待填充的仓库根 / repository root to populate
+    fn make_repo(root: &Path) {
+        std::fs::create_dir_all(root.join("packages")).unwrap();
+        std::fs::create_dir_all(root.join("features")).unwrap();
+        std::fs::create_dir_all(root.join("sources")).unwrap();
+        std::fs::write(root.join("features").join("base.yaml"), "{}\n").unwrap();
+        std::fs::write(root.join("sources").join("base.yaml"), "{}\n").unwrap();
+    }
+
+    /// 仓库形态探针本身 / the repository-shape probe itself
+    #[test]
+    fn repo_root_shape_probe() {
+        let t = TempTree::new();
+        let root = t.path().join("repo");
+        std::fs::create_dir_all(&root).unwrap();
+        assert!(!looks_like_repo_root(&root));
+        make_repo(&root);
+        assert!(looks_like_repo_root(&root));
+    }
+
+    /// 当前目录祖先优先：在仓库子目录里调用也能找到根 / cwd ancestors
+    /// win first: invoking from a repository subdirectory still finds the root
+    #[test]
+    fn repo_root_prefers_cwd_ancestor() {
+        let t = TempTree::new();
+        let root = t.path().join("repo");
+        make_repo(&root);
+        let nested = root.join("a").join("b");
+        std::fs::create_dir_all(&nested).unwrap();
+        let exe = t.path().join("elsewhere").join("driver");
+        assert_eq!(select_repo_root(None, &nested, Some(&exe)).unwrap(), root);
+    }
+
+    /// 当前目录不在仓库时，可执行文件祖先兜底（<repo>/driver 布局）/
+    /// when the cwd is outside the checkout, the executable's ancestors
+    /// are the fallback (the <repo>/driver layout)
+    #[test]
+    fn repo_root_falls_back_to_executable_ancestor() {
+        let t = TempTree::new();
+        let root = t.path().join("repo");
+        make_repo(&root);
+        let exe = root.join("driver").join("FFmpeg-Builds-Full.exe");
+        std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        std::fs::write(&exe, "").unwrap();
+        let outside = t.path().join("outside");
+        std::fs::create_dir_all(&outside).unwrap();
+        assert_eq!(select_repo_root(None, &outside, Some(&exe)).unwrap(), root);
+    }
+
+    /// 显式覆盖必须命中仓库形态；错路径在解析期报错 / an explicit
+    /// override must carry the repository shape; a wrong path errors at
+    /// resolution time
+    #[test]
+    fn repo_root_override_is_authoritative_but_validated() {
+        let t = TempTree::new();
+        let root = t.path().join("repo");
+        make_repo(&root);
+        let bogus = t.path().join("bogus");
+        std::fs::create_dir_all(&bogus).unwrap();
+        let cwd = t.path().join("cwd");
+        std::fs::create_dir_all(&cwd).unwrap();
+        assert_eq!(
+            select_repo_root(Some(root.clone()), &cwd, None).unwrap(),
+            root
+        );
+        let err = select_repo_root(Some(bogus), &cwd, None).unwrap_err();
+        assert!(err.contains("FFBUILD_REPO_ROOT"));
+    }
+
+    /// 没有任何现场证据时给清晰错误，绝不回退编译机路径 / with no
+    /// on-the-scene evidence the error is explicit — never fall back to
+    /// the build machine's path
+    #[test]
+    fn repo_root_absent_is_a_clear_error() {
+        let t = TempTree::new();
+        let cwd = t.path().join("cwd");
+        std::fs::create_dir_all(&cwd).unwrap();
+        let exe = t.path().join("bin").join("driver");
+        let err = select_repo_root(None, &cwd, Some(&exe)).unwrap_err();
+        assert!(err.contains("repository root not found"));
+        assert!(err.contains("FFBUILD_REPO_ROOT"));
+    }
 }

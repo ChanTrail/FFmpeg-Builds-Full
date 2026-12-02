@@ -54,7 +54,10 @@ pub fn init_env(arch: Arch) -> Result<(), String> {
     if !bash.is_file() {
         return Err("/bin/bash not found".into());
     }
-    let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    // 仓库根必须运行态探测——发布版驱动不能吃编译机路径 / the
+    // repository root must be discovered at runtime — a released driver
+    // cannot consume the build machine's path
+    let repo_root = sys::repo_root()?;
     let prefix = prefix_dir(arch);
     let work = sys::env_dir("FFBUILD_WORK", work_root(arch));
     let dist = sys::env_dir("FFBUILD_DIST", repo_root.join("artifacts"));
