@@ -179,7 +179,7 @@ libplacebo 的一切功能都挂在 vulkan 设备上——二进制本身不打�
 | libmysofa | HRTF 空间音频 | ✓ | ✓ | ✓ | ✓ | ✓ |
 | libmodplug / libopenmpt / libgme | 模块音乐 / 游戏音乐 | ✓ | ✓ | ✓ | ✓ | ✓ |
 | chromaprint | 音频指纹 | ✓ | ✓ | ✓ | ✓ | ✓ |
-| OpenAL | 3D 音频输出 | ✓ | ✓ | ✓ | ✓ | ✓ |
+| OpenAL | 音频采集设备 | ✓ | ✓ | ✓ | ✓ | ✓ |
 | libflite | 语音合成 | ✓ | ✓ | ✓ | ✓ | ✓ |
 | pocketsphinx | 语音识别 | ✓ | ✓ | ✓ | ✓ | ✓ |
 | whisper.cpp | 语音转文字滤镜 ¹ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -210,7 +210,7 @@ libplacebo 的一切功能都挂在 vulkan 设备上——二进制本身不打�
 | libtesseract | OCR 滤镜 | ✓ | ✓ | ✓ | ✓ | ✓ |
 | libqrencode / libquirc | 二维码生成/识别 | ✓ | ✓ | ✓ | ✓ | ✓ |
 | liblensfun | 镜头校正 | ✓ | ✓ | ✓ | ✓ | ✓ |
-| SDL2 | 输出设备 | ✓ | ✓ | ✓ | ✓ | ✓ |
+| SDL2 | ffplay 显示/交互后端 | ✓ | ✓ | ✓ | ✓ | ✓ |
 
 ### 协议、容器、光盘
 

@@ -179,7 +179,7 @@ The tables list the **build inputs** (the `features/` and `sources/` manifests p
 | libmysofa | HRTF spatial audio | ✓ | ✓ | ✓ | ✓ | ✓ |
 | libmodplug / libopenmpt / libgme | tracker / game music | ✓ | ✓ | ✓ | ✓ | ✓ |
 | chromaprint | audio fingerprinting | ✓ | ✓ | ✓ | ✓ | ✓ |
-| OpenAL | 3D audio output | ✓ | ✓ | ✓ | ✓ | ✓ |
+| OpenAL | audio capture device | ✓ | ✓ | ✓ | ✓ | ✓ |
 | libflite | speech synthesis | ✓ | ✓ | ✓ | ✓ | ✓ |
 | pocketsphinx | speech recognition | ✓ | ✓ | ✓ | ✓ | ✓ |
 | whisper.cpp | speech-to-text filter ¹ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -210,7 +210,7 @@ The tables list the **build inputs** (the `features/` and `sources/` manifests p
 | libtesseract | OCR filter | ✓ | ✓ | ✓ | ✓ | ✓ |
 | libqrencode / libquirc | QR code generate/detect | ✓ | ✓ | ✓ | ✓ | ✓ |
 | liblensfun | lens correction | ✓ | ✓ | ✓ | ✓ | ✓ |
-| SDL2 | output device | ✓ | ✓ | ✓ | ✓ | ✓ |
+| SDL2 | ffplay display/interaction backend | ✓ | ✓ | ✓ | ✓ | ✓ |
 
 ### Protocols, containers, optical media
 
