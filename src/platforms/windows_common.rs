@@ -776,12 +776,26 @@ pub fn ffmpeg_plan() -> Result<crate::ffmpeg::ConfJob, String> {
     // FFmpeg 经 check_lib 探测的库从不查 .pc，它们的私有依赖只能搭全局
     // 链接行：soxr 死在 omp_*（$GOMP，CLANGARM64 上为空），flite 的
     // cst_socket.o 死在 __imp_accept（-lws2_32）；twolame 的头文件需要
-    // 每次编译都带它的静态定义。
+    // 每次编译都带它的静态定义。gmp 同例且更硬：MSYS2 mingw-w64-gmp
+    // 6.3.0-3（2026-12-09）摘掉三年前的 do-not-use-dllimport.diff，
+    // gmp.h 恢复上游 dllimport 语义，静态消费必须在每次编译带
+    // GMP_STATICLIB（.pc 侧 MSYS2 自带 Cflags.private，但 check_lib
+    // 不查 .pc）；缺了它 configure 测出 `undefined reference to
+    // __imp___gmpz_export`，而 postfix 的 __imp_ 垫片按前缀既有归档的
+    // 需求注入——ffmpeg 自身编译发生在扫描之后，结构性覆盖不到。
     // Libraries FFmpeg probes via check_lib never consult a .pc, so their
     // private deps can only ride along globally: soxr dies on omp_*
     // ($GOMP, empty on CLANGARM64) and flite's cst_socket.o on __imp_accept
     // (-lws2_32); twolame's header needs its static define in every
-    // compile.
+    // compile. gmp is the same shape but harder: MSYS2 mingw-w64-gmp
+    // 6.3.0-3 (2026-12-09) dropped the three-year-old
+    // do-not-use-dllimport.diff, restoring upstream dllimport semantics in
+    // gmp.h — static consumers must carry GMP_STATICLIB in every compile
+    // (MSYS2 ships it in the .pc's Cflags.private, but check_lib never
+    // reads .pc); without it configure dies on `undefined reference to
+    // __imp___gmpz_export`, and postfix's __imp_ shims — injected by
+    // demand from archives already in the prefix — structurally cannot
+    // cover ffmpeg's own compiles, which happen after the scan.
     // e.gomp 是进程内 RwLock：本阶段是独立进程，fixup 里探到的运行时
     // 带不过进程边界——自己再探一次，否则 {gomp} 恒空、libsoxr 的裸
     // -lsoxr 链测死在 omp_*（实证：ucrt64 extra-libs 该位是双空格）
@@ -793,7 +807,7 @@ pub fn ffmpeg_plan() -> Result<crate::ffmpeg::ConfJob, String> {
     crate::platforms::windows_deps::ensure_gomp_probe();
     let gomp = e.gomp.read().unwrap().clone();
     args.extend([
-        "--extra-cflags=-DLIBTWOLAME_STATIC".into(),
+        "--extra-cflags=-DLIBTWOLAME_STATIC -DGMP_STATICLIB".into(),
         "--extra-ldflags=-static".into(),
         format!(
             "--extra-libs={}{} {} -lws2_32 -liconv -lz",
