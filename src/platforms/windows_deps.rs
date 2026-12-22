@@ -1495,7 +1495,15 @@ pub fn fixup() -> Result<(), String> {
         // 哨兵同 dedup_pairs：目标名已存在就跳过并告警 / same sentinel
         // as dedup_pairs: skip+warn when the target name already lives
         let mut pairs: Vec<(String, String)> = Vec::new();
-        for s in sb.ext_defs.intersection(&ss.ext_defs) {
+        // 点号前缀伪符号滤除,理由同下方 dedup 对表——`.refptr.*` 是
+        // 链接器合成物,改名即死 / dot-prefixed pseudo symbols filtered
+        // for the same reason as the dedup pair table below — `.refptr.*`
+        // is linker-synthesized; renaming it is fatal
+        for s in sb
+            .ext_defs
+            .intersection(&ss.ext_defs)
+            .filter(|s| !s.starts_with('.'))
+        {
             let tgt = format!("sodium_{s}");
             if sb.ext_defs.contains(&tgt) || ss.ext_defs.contains(&tgt) {
                 log::warn(&format!(
@@ -1684,7 +1692,31 @@ pub fn fixup() -> Result<(), String> {
         // the new name while the definition stays behind (empirical:
         // WaitOnAddress_rsvgshr lost its home). Skip the name entirely
         let (ia, ib) = (&sa.imp_mentions, &sb.imp_mentions);
-        let shared: Vec<String> = da.intersection(&db).cloned().collect();
+        // 点号前缀伪符号滤除：`.refptr.X` 是 mingw 伪重定位机制的
+        // 链接器合成符号——每对象在 .refptr.X 段里自带一份 COMDAT
+        // 定义、链接期按段名折叠合一,永不构成 multiple definition;
+        // 而 objcopy --redefine-syms 只改符号表里的名字、够不着段名,
+        // 改名后引用扭向新名、合成定义却永远缺席——实证 2026-12
+        // ucrt64 leancrypto 全册 undefined reference to
+        // `.refptr.__stack_chk_guard_lcshr`,gnutls 检测当场暴毙。
+        // COFF 里用户符号绝无以点开头者,一刀切净 / filter out
+        // dot-prefixed pseudo symbols: `.refptr.X` is linker-
+        // synthesized mingw pseudo-relocation machinery — every object
+        // carries its own COMDAT definition inside a .refptr.X section
+        // and the linker folds them by section name, so they can never
+        // collide; objcopy --redefine-syms rewrites only the symtab
+        // entry, never the section name — after a rename the
+        // references bend onto the new name while the synthesized
+        // definition never materializes (empirical 2026-12 ucrt64:
+        // undefined reference to `.refptr.__stack_chk_guard_lcshr`
+        // across all of leancrypto, killing the gnutls check on the
+        // spot). No user symbol starts with a dot in COFF — the cut is
+        // total
+        let shared: Vec<String> = da
+            .intersection(&db)
+            .filter(|s| !s.starts_with('.'))
+            .cloned()
+            .collect();
         let mut pairs: Vec<(String, String)> = Vec::new();
         for s in &shared {
             if ia.contains(s.as_str()) || ib.contains(s.as_str()) {
