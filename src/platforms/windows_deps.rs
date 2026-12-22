@@ -1550,11 +1550,68 @@ pub fn fixup() -> Result<(), String> {
     // get collected by the (rav1e,dovi) row. Reusing one suffix is safe
     // because each dovi symbol is renamed at most once (a renamed
     // symbol no longer intersects under its bare name)
+    //
+    // leancrypto 是 2026-12 新进链接行的入侵者：MSYS2 gnutls 3.8.14
+    // 的 .pc Requires.private 添了 leancrypto（ML-KEM 等后量子算法的
+    // 后端），与 libzmq Requires.private 的 libsodium 在最终静态链接
+    // 相遇——leancrypto 内嵌 sodium 的 ref10 ed25519/curve25519 副本
+    // （fe25519_*/ge25519_*/sc25519_*/crypto_scalarmult_curve25519*，
+    // 实证双架构 ffmpeg_g/ffplay_g/ffprobe_g 三连链接全灭）；它还内嵌
+    // OpenSSL 系 CPU 汇编——arm64 的 aes_v8_*/ChaCha20_ctr32_dflt 与
+    // curve448 goldilocks 的 gf_* 撞上 libcrypto（实证 clangarm64
+    // ld.lld 报满错误上限——扫描真档方知全集：x86_64 对应物是
+    // aesni_*+gf_*）。通用命名空间留给正主：libsodium 的
+    // crypto_scalarmult_curve25519* 是其公共 API（libzmq 直接消费），
+    // libcrypto 是 OpenSSL 本尊——交集符号统在 leancrypto 里改名；
+    // leancrypto 对外的 lc_* API 不受影响，gnutls/librist 也只吃 lc_*
+    // / leancrypto is the intruder that newly entered the link line in
+    // 2026-12: MSYS2 gnutls 3.8.14 added leancrypto to its .pc
+    // Requires.private (the backend for ML-KEM & friends), meeting
+    // libsodium (libzmq's Requires.private) in the final static link —
+    // leancrypto embeds sodium's ref10 ed25519/curve25519 copies
+    // (fe25519_*/ge25519_*/sc25519_*/crypto_scalarmult_curve25519* —
+    // empirically all three ffmpeg/ffplay/ffprobe links died on both
+    // arches); it also embeds OpenSSL-family CPU assembly — arm64
+    // aes_v8_*/ChaCha20_ctr32_dflt plus the curve448 goldilocks gf_*
+    // collide with libcrypto (empirically clangarm64 ld.lld hit its
+    // error limit — scanning the real archives reveals the full set:
+    // the x86_64 counterparts are aesni_*+gf_*). The generic namespace
+    // stays with the rightful owners: crypto_scalarmult_curve25519* is
+    // libsodium's public API (consumed by libzmq directly) and
+    // libcrypto is OpenSSL itself — the intersection symbols get
+    // renamed inside leancrypto only; its public lc_* API is
+    // unaffected, and gnutls/librist consume nothing but lc_*
+    //
+    // (libcrypto,libgnutls) 是防患未然的潜伏对：libgnutls.a 的 x86
+    // 加速路径内嵌同一套 OpenSSL 系汇编（aesni/gcm/sha*/vpaes 32 个
+    // 符号），openssl 对象的实际卷入与否取决于链接次序——x86_64 实证
+    // 未发但扫描实锤符号共存，一旦 MSYS2 改版翻动卷入即灭；gnutls
+    // 才是内嵌外来代码的一方，改名落在它里面。arm64 上该对交集为空，
+    // 扫描驱动自然空转 / (libcrypto,libgnutls) is a latent preventive
+    // pair: libgnutls.a's x86 acceleration vendors the same
+    // OpenSSL-family assembly (32 syms across aesni/gcm/sha*/vpaes) —
+    // whether openssl's copies actually get pulled depends on link
+    // order: x86_64 empirically never fired, yet the scanned archives
+    // prove the symbols coexist, and any MSYS2 rebuild flipping the
+    // pull kills the link; gnutls is the party embedding foreign code,
+    // so the rename lands inside it. On arm64 this pair's intersection
+    // is empty and the scan-driven pass idles
+    //
+    // 不配 leancrypto-fips 对：gnutls Requires 的是 leancrypto 本尊，
+    // -fips 变体不进链接行；它与 leancrypto 是同一 API 的二选一实现
+    // （交集 ~3000 符号全lc_*），即便进链接也不能靠改名共存 /
+    // no leancrypto-fips pair: gnutls Requires the plain leancrypto —
+    // the -fips variant never reaches the link line; it is an
+    // either-or implementation of the same API (a ~3000-symbol
+    // all-lc_* intersection) that could not coexist by renaming anyway
     for (a, b, suffix) in [
         ("libxevd.a", "libxeve.a", "_xevdshr"),
         ("librsvg-2.a", "librav1e.a", "_rsvgshr"),
         ("librsvg-2.a", "libdovi.a", "_dovishr"),
         ("librav1e.a", "libdovi.a", "_dovishr"),
+        ("libsodium.a", "libleancrypto.a", "_lcshr"),
+        ("libcrypto.a", "libleancrypto.a", "_lcshr"),
+        ("libcrypto.a", "libgnutls.a", "_gnutlsshr"),
     ] {
         let (pa, pb) = (libdir.join(a), libdir.join(b));
         if !(pa.is_file() && pb.is_file()) {
