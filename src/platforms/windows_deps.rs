@@ -228,11 +228,28 @@ pub fn restore() -> Result<(), String> {
         for p in fsx::walk(&d) {
             if p.extension().is_some_and(|x| x == "pc") {
                 let c = fsx::read(&p);
-                let healed = pkgcfg::heal_req_ops(&c);
+                let mut healed = pkgcfg::heal_req_ops(&c);
+                let mut notes: Vec<&str> = Vec::new();
+                if healed != c {
+                    notes.push("Requires ops");
+                }
+                // libtool 泄漏的 -R rpath 记号同样要在这层剥掉：
+                // 配方构建期的 pkg-config 调用一样会被它毒杀（实证：
+                // zvbi 0.2.47 的 -R/ucrt64/lib 让 gcc 探测当场暴毙）/
+                // libtool-leaked -R rpath tokens need stripping at this
+                // layer too: recipe-time pkg-config calls are poisoned
+                // by them just the same (observed: zvbi 0.2.47's
+                // -R/ucrt64/lib kills gcc probes outright)
+                let stripped = pkgcfg::strip_rpath_flags(&healed);
+                if stripped != healed {
+                    notes.push("-R rpath flags");
+                    healed = stripped;
+                }
                 if healed != c {
                     fsx::write(&p, &healed)?;
                     log::log(&format!(
-                        "restore-healed Requires ops in {}",
+                        "restore-healed {} in {}",
+                        notes.join(" + "),
                         p.file_name().unwrap_or_default().to_string_lossy()
                     ));
                 }
@@ -948,6 +965,24 @@ pub fn fixup() -> Result<(), String> {
                 pcf.file_name().unwrap().to_string_lossy()
             ));
             out = healed;
+        }
+        // 剥 libtool 泄漏进 Libs 的 -R rpath 记号——pacman 新装的
+        // .pc 每轮原样落地（实证：zvbi 0.2.47 的 `-R/ucrt64/lib`
+        // 被 gcc 驱动拒绝，ffmpeg configure 探测暴毙、零退化防线
+        // 终止构建；Windows 本无 rpath 概念，剥除永远安全）/
+        // strip libtool-leaked -R rpath tokens from Libs — pacman's
+        // freshly installed .pc files land verbatim every run
+        // (observed: zvbi 0.2.47's `-R/ucrt64/lib` is rejected by the
+        // gcc driver, killing ffmpeg configure's probe and with it the
+        // build at the zero-degradation gate; Windows has no rpath
+        // concept, so stripping is always safe)
+        let stripped = pkgcfg::strip_rpath_flags(&out);
+        if stripped != out {
+            log::log(&format!(
+                "patched {}: stripped -R rpath flags",
+                pcf.file_name().unwrap().to_string_lossy()
+            ));
+            out = stripped;
         }
         // 收集形如 lib*.dll.a 的 basename（任意路径前缀）/ collect
         // lib*.dll.a basenames under any prefix spelling

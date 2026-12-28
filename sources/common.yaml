@@ -8,7 +8,7 @@
 # ================= 压缩 / compression =================
 zstd:
   git: https://github.com/facebook/zstd.git
-  pin: e50cdb0d407f5db512ed377fbee6c9ba473fea8e  # default branch dev HEAD CI-green
+  pin: 9943ea1f2693dc150750b9b90ab728544431091d  # branch dev HEAD CI-green
 brotli:
   git: https://github.com/google/brotli.git
   pin: 717514a67b3f8abf53365d4471a102a60fff8ef5  # default branch master HEAD CI-green
@@ -42,13 +42,13 @@ x265:
   pin: e444744c03978c1fb4e037168967020cf2648427  # default branch master HEAD no CI found — fallback tag 4.2
 svtav1:
   git: https://github.com/AOMediaCodec/SVT-AV1.git
-  pin: ad875ab772c67ff3f098c59667348d80fb5c68b6  # branch main HEAD CI-green
+  pin: 997cac9ccb55ca91e763019df61d89e5981a490e  # branch main HEAD CI-green
 aom:
   git: https://aomedia.googlesource.com/aom           # googlesource 无 CI API → tag
   pin: b141d9c45db236335351c8a4b2a14b3ade27c937  # default branch main HEAD no CI found — fallback tag v3.15.3
 dav1d:
   git: https://code.videolan.org/videolan/dav1d.git
-  pin: 114adddfa8b6f783c3deff10fe61b112329f1810  # default branch master HEAD CI-green
+  pin: 5d6387559f488f5f5216b8d057a917979c768e2b  # branch master HEAD CI-green
 libvpx:
   git: https://chromium.googlesource.com/webm/libvpx
   pin: 6df3ec34557879fff673706f4a1d9fbd0f3a6f0e  # default branch main HEAD no CI found — fallback tag v1.17.0
@@ -57,13 +57,13 @@ rav1e:
   pin: 31435de9d76fddd38f6dcc31d4014574cebb2092  # default branch master HEAD CI-green
 kvazaar:
   git: https://github.com/ultravideo/kvazaar.git
-  pin: c997f08c805bd7ec82233654e417e06fe7c83cba  # default branch master HEAD CI-green
+  pin: e5f407fb94639e54ad9be62013d692dd0445fbbf  # branch master HEAD CI-green
 openh264:
   git: https://github.com/cisco/openh264.git
-  pin: 78783f195ce116ecbaea83f7fac0ea8a355518b5  # default branch master HEAD CI-green
+  pin: d6f1960cdd746f6dc2702d90a4162d483b932782  # branch master HEAD CI-green
 openapv:
   git: https://github.com/AcademySoftwareFoundation/openapv.git
-  pin: 3f0291391dbb1fbc27229b2543aad4ce778b0d72  # default branch main HEAD CI-green
+  pin: bf943d87f944da05cd5ab89df05f79b54f145113  # branch main HEAD CI-green
 xevd:
   git: https://github.com/mpeg5/xevd.git
   pin: 8fa744e865e9bdb94a5d5da6a4ab18268cdc4bb4  # default branch master HEAD CI red or still running — fallback tag v0.8.0
@@ -72,7 +72,7 @@ xeve:
   pin: fe229fec19e14907c60d65626ebd59f41517d9b3  # branch master HEAD CI red or still running — fallback tag v0.7.1
 vvenc:
   git: https://github.com/fraunhoferhhi/vvenc.git
-  pin: 52b03b87d272f56f3057d2d855729d67f9dcf7a0  # branch master HEAD CI-green
+  pin: 529cef5f31baf6cf3cdd602c701e6314548164e7  # branch master HEAD CI-green
 theora:
   git: https://github.com/xiph/theora.git
   pin: 28fd5ec77f0ad0e07a371cef1047828116f6bd8a  # default branch main HEAD CI-green
@@ -85,7 +85,7 @@ openjpeg:
 libjxl:
   git: https://github.com/libjxl/libjxl.git
   submodules: true
-  pin: 5a7da83447212fe4900fc29ce97430b881caa67e  # default branch main HEAD CI red or still running — fallback tag v0.13.0
+  pin: 191cf7e134add38459a460624ddb5fe7a16a176c  # branch main HEAD CI-green
 libwebp:
   git: https://chromium.googlesource.com/webm/libwebp
   pin: 4fa21912338357f89e4fd51cf2368325b59e9bd9  # default branch main HEAD no CI found — fallback tag v1.6.0
@@ -106,7 +106,7 @@ xavs2:
 # 除 windows-arm64 全平台（无汇编）/ all but windows-arm64 (no asm)
 lcevcdec:
   git: https://github.com/v-novaltd/LCEVCdec.git
-  pin: e295d8438ba554bc541fb269baa9cbd567b626a8  # default branch main HEAD no CI found — fallback tag 4.3.1
+  pin: 86aa4348d8418b04e25dba622bb74d57639a7dfb  # branch main HEAD CI-green
 uavs3d:
   git: https://github.com/uavs3/uavs3d.git
   pin: 0e20d2c291853f196c68922a264bcd8471d75b68  # default branch master HEAD no CI found — fallback tag 1.2
@@ -134,7 +134,7 @@ opus:
   # the dnn/*_data.{c,h} files aren't a submodule — model weights ship
   # as opus_data-<sha>.tar.gz on media.xiph.org; the recipe runs
   # download_model.sh to land them
-  pin: ba1d664ca860a1154afa31081cd2a3f72fc8f2b1  # branch main HEAD CI-green
+  pin: 02ba31e11009478dfde4a0604f2e56a8cefd7548  # branch main HEAD CI-green
 speex:
   git: https://github.com/xiph/speex.git         # downloads.xiph.org 不可达，走仓库
   pin: 09b569d1b437e5edccf3406a38714ad795e46d38  # default branch main HEAD CI-green
@@ -144,7 +144,7 @@ shine:
   lock: 97f188efc3dc90315b79a2af1f477c0c18d85e82  # tag 3.1.1
 codec2:
   git: https://github.com/drowe67/codec2.git
-  pin: 06d4c11e699b0351765f10398abb4f663a984f36  # default branch main HEAD no CI found — fallback tag 1.2.0
+  pin: 78bad410515690eac071865dd564f1cf1c44f8db  # branch main HEAD no CI found — fallback tag 1.3.0
 ilbc:
   git: https://github.com/TimothyGu/libilbc.git
   lock: 6adb26d4a4e159cd66d4b4c5e411cd3de0ab6b5e   # 上游停滞，固化末次提交（2021-02）/ upstream stalled, pinned at last commit
@@ -201,7 +201,7 @@ openal:
   pin: b2c48f7718ef3fcf67921a8b6534c4914e328970  # tag 1.25.2
 gme:
   git: https://github.com/libgme/game-music-emu.git
-  pin: 8238afd9503a59ffcec0e2685584d5ce819ad7c6  # default branch master HEAD CI-green
+  pin: 579fc3b64ae20fe3c1adbd4561c44c9f222136b9  # branch master HEAD CI-green
 openmpt:
   archive: https://lib.openmpt.org/files/libopenmpt/src/libopenmpt-0.8.3+release.autotools.tar.gz
   sha256: 25d486a4da9728819274ed0959fd79a1c6358954710d54c14047c6457c8ca8ac
@@ -212,7 +212,7 @@ freetype:
   pin: 68db2bb4a471c2e3883697961b4f2244b245aed3  # branch master HEAD CI-green
 harfbuzz:
   git: https://github.com/harfbuzz/harfbuzz.git
-  pin: d7964c5c1e439ad892e3e87f550c72b73d4835b1  # default branch main HEAD CI-green
+  pin: 4b7ada9ad8ae556e708a8f8c41dc24060da092f9  # branch main HEAD CI-green
 fribidi:
   git: https://github.com/fribidi/fribidi.git
   pin: 15393e4937aa95bcf865d92143735746aeb654fa  # default branch master HEAD CI-green
@@ -221,10 +221,10 @@ fribidi:
 # need it too
 libpng:
   git: https://github.com/pnggroup/libpng.git
-  pin: 0fdef309cc33a24081943c2ae4096950426e0216  # default branch libpng18 HEAD CI-green
+  pin: cd08bc1a156bbea2a981977936c7405d985a06f6  # branch libpng18 HEAD CI-green
 fontconfig:
   git: https://gitlab.freedesktop.org/fontconfig/fontconfig.git
-  ref: 9564f0d1d00c46dc32bbbe4abcd6d71200786173  # branch main HEAD CI-green
+  ref: bf88a6f08347bb60d08c13d4d445d5191f8b87fb  # branch main HEAD CI-green
 libass:
   git: https://github.com/libass/libass.git
   pin: 841c52561c39df6767e3948efa8e5307efb11f1f  # default branch master HEAD CI-green
@@ -246,16 +246,16 @@ librsvg:
 zimg:
   git: https://github.com/sekrit-twc/zimg.git
   submodules: true   # graphengine 以 submodule 随仓携带 / graphengine rides as a submodule
-  pin: 9806db428022893543121c94c7069263cd92a71a  # default branch master HEAD CI-green
+  pin: 61d7ab240bcb28a8f3161d36a7d27fb1a0576167  # branch master HEAD CI-green
 vidstab:
   git: https://github.com/georgmartius/vid.stab.git
   pin: e2445c4081658318223762a696eb1c645c2d7168  # default branch master HEAD CI-green
 vmaf:
   git: https://github.com/Netflix/vmaf.git
-  pin: cf677baaa039723876fff8c2677164f25102e684  # default branch master HEAD CI-green
+  pin: 159f2da61118d3b9f20f0ae39cf6bfa7a6057a82  # branch master HEAD CI-green
 frei0r:
   git: https://github.com/dyne/frei0r.git   # codeberg 仓已消失，此为活跃镜像 / the codeberg repo vanished — this is the live mirror
-  ref: c6a38df84ae058af43386af492f73c0a9cf5b031  # branch master HEAD CI-green
+  ref: fa6336a6e634ba320c07ec1309e610d5044bb419  # branch master HEAD CI-green
 aribb24:
   git: https://github.com/nkoriyama/aribb24.git
   lock: 5e9be272f96e00f15a2f3c5f8ba7e124862aec38   # 上游停滞，固化末次提交（2016-02）/ upstream stalled, pinned at last commit
@@ -264,7 +264,7 @@ aribcaption:
   pin: c64c23b8905ba514b87c9789269e9f66f949ffe0  # default branch master HEAD no CI found — fallback tag v1.1.2
 zvbi:
   git: https://github.com/zapping-vbi/zvbi.git   # 上游已迁 GitHub；SF 仅到 0.2.35 / upstream moved to GitHub; SF caps at 0.2.35
-  pin: 34bb6f660c5c1bacd4a66cc7b22311e4ca3c1ab5  # default branch main HEAD no CI found — fallback tag v0.2.46
+  pin: a6d4b371440e1e43952b8cb2fab0050f1249e23a  # branch main HEAD no CI found — fallback tag v0.2.47
 vapoursynth:
   git: https://github.com/vapoursynth/vapoursynth.git
   ref: 21ffd37f8e951fa7d6921b05d9a41415bd118a33  # branch master HEAD CI-green
@@ -279,10 +279,10 @@ quirc:
   pin: 542848dd6b9b0eaa9587bbf25b9bc67bd8a71fca  # default branch master HEAD no CI found — fallback tag v1.2
 leptonica:
   git: https://github.com/DanBloomberg/leptonica.git
-  pin: 1a898fbcc977450d609a5313bbc184616b90ba99  # branch master HEAD CI-green
+  pin: 8cf1469a5710a0c27ef247d461765aa0883acf13  # branch master HEAD CI-green
 tesseract:
   git: https://github.com/tesseract-ocr/tesseract.git
-  pin: 4292f6890aa86ef64eba32090358f40f69dd6d28  # default branch main HEAD CI-green
+  pin: fd17c671c51d6f752f5497345b8cd789297042a6  # branch main HEAD CI red or still running — fallback tag 5.5.6
 lensfun:
   git: https://github.com/lensfun/lensfun.git
   # 钉 sha——无 ref 时 CI 门一旦遇红/pending 会回退 latest_tag，而 lensfun
@@ -295,7 +295,7 @@ lensfun:
   # yet carries lf_db_create — FFmpeg's probe passes, then compilation
   # dies on the 7-arg call sites. master's 7-arg API has been stable
   # since 2019; the pinned commit's CI is green.
-  ref: 37238fcef563196fb798f6151cb9023968b26c40
+  ref: 87f8212fb2378b23f40b02cb9c826894970ebb3a  # branch master HEAD CI-green
 sdl2:
   git: https://github.com/libsdl-org/SDL.git
   lock: 5d249570393f7a37e037abf22cd6012a4cc56a71    # release-2.32.10——SDL2 维护线约束（master 是 SDL3 开发线，ffmpeg 要的是 SDL2）：lock 冻结，升级须人工换锁。branch 浮动 CI 红时
@@ -336,7 +336,7 @@ gettext:
 # ================= 容器、协议、光盘 =================
 libxml2:
   git: https://gitlab.gnome.org/GNOME/libxml2.git
-  pin: 21c8223ac091b81d5914c52eb20b1b063e29cb92  # default branch master HEAD CI-green
+  pin: 83ef3a465137a5cbddd9a41a3f426ffb105d6510  # branch master HEAD CI-green
 libssh:
   git: https://git.libssh.org/projects/libssh.git      # 自托管 → tag 回退
   pin: 07430deb9b97b751ec5ea5a7fc307f40bf042e0a  # default branch master HEAD no CI found — fallback tag libssh-0.12.2
@@ -345,13 +345,13 @@ libsrt:
   pin: 899348d8318eb9a3c5a5b6ec43c4a1114288773a  # default branch master HEAD CI red or still running — fallback tag v1.5.7
 librist:
   git: https://code.videolan.org/rist/librist.git
-  pin: a911bee8904d88beb1ccd3349ff9a3de1cadc1a6  # default branch master HEAD CI-green
+  pin: 3f2755d1e0946a256553f024b3d438587ee78ede  # branch master HEAD CI-green
 libzmq:
   git: https://github.com/zeromq/libzmq.git
   pin: 622fc6dde99ee172ebaa9c8628d85a7a1995a21d  # default branch master HEAD CI red or still running — fallback tag v4.3.5
 rabbitmq:
   git: https://github.com/alanxz/rabbitmq-c.git
-  pin: 8876dcb5535f8a7ff6dbce8ac54f5553a210f563  # default branch master HEAD CI-green
+  pin: 5c67867fdcbb7edea9812f0706a1ef7bb2f19fd3  # branch master HEAD CI red or still running — fallback tag v0.18.2
 libbluray:
   git: https://code.videolan.org/videolan/libbluray.git
   # master 的 configure.ac 已删、配方走 autotools——opus 类特殊约束直接 lock / master dropped configure.ac while the recipe uses autotools — special-case lock
@@ -368,7 +368,7 @@ libdvdnav:
   sha256: a2a18f5ad36d133c74bf9106b6445806fa253b09141a46392550394b647b221e
 libcdio:
   git: https://github.com/libcdio/libcdio.git
-  pin: 4b788df85d99b231ac0f3d8f26589b94db8ef165  # default branch main HEAD CI-green
+  pin: df3f8427583f5cc76e54aa471bb81b7dac6238f5  # branch main HEAD CI-green
 libcdio-paranoia:
   archive: https://ftp.gnu.org/gnu/libcdio/libcdio-paranoia-10.2+2.0.2.tar.bz2
   sha256: 186892539dedd661276014d71318c8c8f97ecb1250a86625256abd4defbf0d0c
@@ -383,7 +383,7 @@ libcurl:
   sha256: 8dadd7d2536a314f982ad05a651b713f426bf7d02cc2c76cffb9796f2218e6c5
 whisper:
   git: https://github.com/ggml-org/whisper.cpp.git     # FFmpeg 需 >=1.7.5
-  pin: 79b11911d9d38c4be2fc7dc8b4efeff3324c090f  # default branch master HEAD CI-green
+  pin: c331e9ca30b539cb5104150cabd654b6d6cd011c  # branch master HEAD CI-green
 
 # ================= 硬件加速（通用）=================
 amf:
@@ -415,7 +415,7 @@ mbedtls:
 #      static dlopen dispatcher; the real driver loads at runtime) ----
 vulkan-headers:
   git: https://github.com/KhronosGroup/Vulkan-Headers.git
-  pin: d277a0a3cda9c682708c93279f0c72cd6b0ae3f3  # default branch main HEAD CI-green
+  pin: b32b336a4e540ca06c830c48deee337b6f5bca20  # branch main HEAD CI-green
 vulkan-shim:
   git: https://github.com/BtbN/Vulkan-Shim-Loader.git
   pin: 65b3936528cd92eb4ea3de485d03f858a3850484  # default branch master HEAD no CI found, no tags
@@ -424,10 +424,10 @@ vulkan-shim:
 #      ICD loader (same dlopen dispatch) ----
 opencl-headers:
   git: https://github.com/KhronosGroup/OpenCL-Headers.git
-  pin: 82f60316cc142e7b21dc1d8983b26de18858fbd9  # default branch main HEAD CI-green
+  pin: 7bb4d0f409b4f8087e1a978f67f508d6fe9f2e7f  # branch main HEAD CI-green
 opencl-icd:
   git: https://github.com/KhronosGroup/OpenCL-ICD-Loader.git
-  pin: d0be526adb156de7f701024acc811182c984d4c5  # default branch main HEAD CI-green
+  pin: 0681b9e7c4dca4ce378cf09dbf299de28ff545ac  # branch main HEAD CI-green
 
 # ---- LV2/lilv 栈（lilv 配方全平台）/ the LV2/lilv stack (lilv recipe
 #      on every platform) ----
@@ -490,7 +490,7 @@ dc1394:
   sha256: 2b905fc9aa4eec6bdcf6a2ae5f5ba021232739f5be047dec8fe8dd6049c10fed
 lz4:
   git: https://github.com/lz4/lz4.git
-  pin: 00bf3522fdb94a9d0e69c1d4db7eed77343f7a60  # default branch dev HEAD CI-green
+  pin: b7c53f2638a2cfd100de61651fb582176c849c9e  # branch dev HEAD CI-green
 pulseaudio:                # libpulse 特性对应 / matches the libpulse feature
   git: https://gitlab.freedesktop.org/pulseaudio/pulseaudio.git
   ref: 5ec2aec56abe49d114238f45d20ef1cebcf9b75c  # branch master HEAD CI-green
@@ -498,19 +498,19 @@ pulseaudio:                # libpulse 特性对应 / matches the libpulse featur
 # ---- X11 / xcb 栈 / the X11/xcb stack ----
 xcb-proto:
   git: https://gitlab.freedesktop.org/xorg/proto/xcbproto.git
-  pin: dea37a7033abfdef3376dc9ad5e8756e9fee959b  # default branch master HEAD CI-green
+  pin: a239b654d8c2f9364d4ce3407e233409561c8c88  # branch master HEAD CI-green
 libxcb:
   git: https://gitlab.freedesktop.org/xorg/lib/libxcb.git
   pin: aa7f3256060451ad65a38feeccf792f44181a4e0  # default branch master HEAD CI-green
 xorgproto:
   git: https://gitlab.freedesktop.org/xorg/proto/xorgproto.git
-  pin: 6d3907b6d5dc4aa7d7ee6ee5d7d8714e7466630b  # default branch master HEAD CI-green
+  pin: cf372ed67f95eefd607c5648cbee8bd3f053246c  # branch master HEAD CI-green
 libx11:
   git: https://gitlab.freedesktop.org/xorg/lib/libx11.git
   pin: 1b169059efaf9d52f31bf5f25a3f9eece2c2e955  # default branch master HEAD CI-green
 libxext:
   git: https://gitlab.freedesktop.org/xorg/lib/libxext.git
-  pin: 4770cdff013c036ba4f043b2c895d1b0bfeb0973  # default branch master HEAD CI-green
+  pin: 870ee96a104713501a4b4db312f7cbf6f4bba7e3  # branch master HEAD CI-green
 libxau:
   git: https://gitlab.freedesktop.org/xorg/lib/libxau.git
   pin: d89458417ac61f99a74c9fcc12b7aedb093aa963  # default branch master HEAD CI-green
@@ -534,14 +534,14 @@ libxfixes:                 # libva-x11 后端要求 / required by the libva-x11 
 #      platform stack (shared by both windows arches) =================
 vulkan-loader:             # 备用加载器（spirv-cross/libplacebo 链）/ spare loader (spirv-cross/libplacebo chain)
   git: https://github.com/KhronosGroup/Vulkan-Loader.git
-  pin: 7d76ff3c3eac272ed37f606e13915b3bd288c30b  # default branch main HEAD CI-green
+  pin: b56f13ff99988510f25a1a902ad24b78baee49cf  # branch main HEAD CI-green
 spirv-cross:
   git: https://github.com/KhronosGroup/SPIRV-Cross.git
-  pin: 78b75e2d99ccf038fd525ba1effad3ebe7b6aeb4  # default branch main HEAD CI-green
+  pin: 41c2648c7d1d45b9c97922af2f6ad75e26802c29  # branch main HEAD CI-green
 libplacebo:
   git: https://code.videolan.org/videolan/libplacebo.git
   submodules: true
-  pin: 1618bccccdec31bcf9ef87064f2d1b5af32505e5  # default branch master HEAD CI-green
+  pin: aaafef9d3f42daadb89511a04a83f6355443abae  # branch master HEAD CI-green
 
 # ---- HDR 支撑链：glslang 是 libplacebo 的 SPIR-V 编译器（linux/mac 无
 #      pacman shaderc 可用，glslang 单工程自足、ENABLE_OPT=OFF 可避开
@@ -556,10 +556,10 @@ libplacebo:
 #      (libplacebo's Dolby Vision reshaping backend) ----
 glslang:
   git: https://github.com/KhronosGroup/glslang.git
-  pin: e1b562a8bed273a02f30b59b66a5d499793cede5  # default branch main HEAD no CI found — fallback tag 16.6.0
+  pin: d1af4663be4afac702c852479b233a93272165b9  # branch main HEAD no CI found — fallback tag 16.7.0
 xxhash:
   git: https://github.com/Cyan4973/xxHash.git
   pin: 2ec67caeb18ec15ae60c0853174331089acddfc0  # default branch dev HEAD CI-green
 dovi:
   git: https://github.com/quietvoid/dovi_tool.git
-  pin: 41dae646193c12de152333ff5dbc33579cb9ef4a  # default branch main HEAD CI-green
+  pin: 9752fa9dc11c5536c24ae683f869c2e058a823d3  # branch main HEAD CI-green

@@ -427,21 +427,29 @@ fn repair_lflag_path(line: &str) -> String {
 }
 
 /// 发射前治愈键行：先周期折叠（旧 bug 的翻倍值），再 -l+绝对路径
-/// 剥前缀（上游 find_library 全路径混入 -l 清单的畸形），最后
-/// -framework 复原（token 级去重的断配对）；三阶段幂等，健康行
+/// 剥前缀（上游 find_library 全路径混入 -l 清单的畸形），接着
+/// -framework 复原（token 级去重的断配对），最后剥 -R rpath 记号
+/// （上游 libtool/gnulib rpath 泄漏——zvbi 0.2.47 实证；这条链是
+/// extras 配方产出 .pc 的公共关口，linux/macOS 的源码构建 zvbi
+/// 由此获得与 windows pacman 层相同的免疫）；四阶段幂等，健康行
 /// 原样通过 / Heal a key line before emit: repetition collapse first
 /// (the old bug's doubled values), then -l+absolute-path prefix
 /// stripping (upstream malformed output mixing find_library full
 /// paths into the -l list), then -framework re-pairing (the
-/// token-level dedup's broken pairings); all idempotent, healthy
+/// token-level dedup's broken pairings), finally -R rpath token
+/// stripping (upstream libtool/gnulib rpath leakage — zvbi 0.2.47
+/// observed; this chain is the shared gate every recipe-produced .pc
+/// passes through, so linux/macOS source-built zvbi gains the same
+/// immunity as the windows pacman layer); all idempotent, healthy
 /// lines pass through
 fn heal_key_line(line: &str) -> String {
     let r = repair_lflag_path(&collapse_repeats(line));
-    if r.contains("-framework") {
+    let r = if r.contains("-framework") {
         repair_frameworks(&r)
     } else {
         r
-    }
+    };
+    strip_rpath_flags(&r)
 }
 
 /// 单文件键行合并（值拼到首次出现处；k=v 变量行不动）
@@ -658,6 +666,103 @@ pub fn heal_req_ops(c: &str) -> String {
     out
 }
 
+/// pc_strip_rpath_flags <content>：剥掉 Libs*/Cflags* 键行里的 `-R`
+/// rpath 记号。实证人祸：MSYS2 zvbi 0.2.47（沉睡十余年后的上游新
+/// 版）的 zvbi-0.2.pc 把 libtool 漏出的 `-R/ucrt64/lib` 直接写进
+/// Libs——`-R` 是 Solaris 式 rpath 写法，GNU ld 的 `-R` 却是"从文件
+/// 读符号"之意，gcc 驱动更是直接拒绝（`unrecognized command-line
+/// option '-R'`），ffmpeg configure 的 zvbi 探测随之暴毙、零退化
+/// 防线终止整个构建。Windows 链接本无 rpath 概念，这类记号在任何
+/// .pc 里都是纯泄漏，剥除永远安全。匹配必须精确：只剥独立 `-R`
+/// （连吞其后紧随的路径参数——libtool 分离写法）与胶合形 `-R/`、
+/// `-R${`；clang 的 `-Rpass=` 系列优化备注旗标同样以 `-R` 开头，
+/// 误剥会伤及合法 Cflags。幂等，健康行原样通过
+/// Strip `-R` rpath tokens out of Libs*/Cflags* key lines. Empirical
+/// damage: MSYS2 zvbi 0.2.47 (the upstream's first release in over a
+/// decade) ships a zvbi-0.2.pc whose Libs carries libtool-leaked
+/// `-R/ucrt64/lib` — `-R` is the Solaris-style rpath spelling, GNU
+/// ld's `-R` means "read symbols from file" instead, and the gcc
+/// driver rejects it outright (`unrecognized command-line option
+/// '-R'`), killing ffmpeg configure's zvbi probe and with it the
+/// whole build at the zero-degradation gate. Windows linking has no
+/// rpath concept at all, so such tokens are pure leakage in any .pc
+/// and stripping is always safe. Matching must be precise: only a
+/// standalone `-R` (swallowing the path argument right after it —
+/// libtool's split spelling) and the glued forms `-R/`/`-R${` are
+/// dropped; clang's `-Rpass=` optimization-remark flags start with
+/// `-R` too and must survive. Idempotent, healthy lines pass through
+/// unchanged
+///
+/// Params：
+/// - c: &str，.pc 文件全文 / whole .pc file content
+pub fn strip_rpath_flags(c: &str) -> String {
+    let mut out = String::with_capacity(c.len());
+    for line in c.split_inclusive('\n') {
+        let (body, nl) = match line.strip_suffix('\n') {
+            Some(b) => (b, "\n"),
+            None => (line, ""),
+        };
+        let (key, val) = match body.split_once(':') {
+            Some((k, v)) => (k.trim(), v),
+            None => {
+                out.push_str(line);
+                continue;
+            }
+        };
+        if !matches!(key, "Libs" | "Libs.private" | "Cflags" | "Cflags.private") {
+            out.push_str(line);
+            continue;
+        }
+        let toks: Vec<&str> = val.split_whitespace().collect();
+        // 快速通道：无 `-R` 形记号时整行字节级原样，连空白都不重组 /
+        // fast path: without any -R-shaped token the line passes through
+        // byte-identical — not even the whitespace is regrouped
+        let hit = toks
+            .iter()
+            .any(|t| *t == "-R" || t.starts_with("-R/") || t.starts_with("-R${"));
+        if !hit {
+            out.push_str(line);
+            continue;
+        }
+        let mut parts: Vec<&str> = Vec::with_capacity(toks.len());
+        let mut i = 0;
+        while i < toks.len() {
+            let t = toks[i];
+            if t == "-R" {
+                // 独立 -R：紧随其后的路径形 token 是它的参数，一并吞掉；
+                // 后面若非路径（异常输入）则只丢旗标本身 / standalone
+                // -R: the path-shaped token right after it is the
+                // argument and drops with it; when what follows is not
+                // a path (abnormal input) only the flag itself drops
+                if i + 1 < toks.len()
+                    && (toks[i + 1].starts_with('/') || toks[i + 1].starts_with("${"))
+                {
+                    i += 2;
+                } else {
+                    i += 1;
+                }
+                continue;
+            }
+            if t.starts_with("-R/") || t.starts_with("-R${") {
+                // 胶合形（-R/ucrt64/lib、-R${libdir}）整体丢弃 /
+                // glued forms (-R/ucrt64/lib, -R${libdir}) drop outright
+                i += 1;
+                continue;
+            }
+            parts.push(t);
+            i += 1;
+        }
+        out.push_str(key);
+        out.push(':');
+        if !parts.is_empty() {
+            out.push(' ');
+            out.push_str(&parts.join(" "));
+        }
+        out.push_str(nl);
+    }
+    out
+}
+
 /// extras_lto_free <archive>：归档无 GCC LTO 字节码标记
 /// Reject archives carrying GCC LTO bytecode markers
 pub fn lto_free(a: &Path) -> bool {
@@ -813,4 +918,140 @@ fn links_system(tok: &str) -> bool {
     let ok = sys::run(&e.cc, &args, &e.work).unwrap_or(1) == 0;
     let _ = std::fs::remove_file(&probe_o);
     ok
+}
+
+#[cfg(test)]
+mod tests {
+    //! strip_rpath_flags 单元测试：真实 MSYS2 zvbi 0.2.47 fixture、
+    //! clang -Rpass 安全、幂等性 / unit tests for strip_rpath_flags:
+    //! real MSYS2 zvbi 0.2.47 fixtures, clang -Rpass safety, idempotence
+    use super::strip_rpath_flags;
+
+    /// MSYS2 ucrt64 zvbi-0.2.47-1 的真实 Libs 行 / the real Libs line
+    /// of MSYS2 ucrt64 zvbi-0.2.47-1
+    const ZVBI_UCRT64: &str = "prefix=/ucrt64\nexec_prefix=${prefix}\nlibdir=${exec_prefix}/lib\nincludedir=${prefix}/include\n\nName: ZVBI \nDescription: VBI Capturing and Decoding Library\nRequires: \nVersion: 0.2.47\nLibs: -L${libdir} -lzvbi -lm  -lpthread -lm  -lws2_32 -L/ucrt64/lib -liconv -R/ucrt64/lib\nCflags: -I${includedir}\n";
+
+    /// MSYS2 clangarm64 zvbi-0.2.47-1 的真实 Libs 行（两处 -R）/ the
+    /// real Libs line of MSYS2 clangarm64 zvbi-0.2.47-1 (two -R tokens)
+    const ZVBI_CLANGARM64: &str = "Libs: -L${libdir} -lzvbi -lm -L/clangarm64/lib -lintl -R/clangarm64/lib -ladvapi32 -lpthread -lm  -lws2_32 -L/clangarm64/lib -liconv -R/clangarm64/lib -lpng -lz\n";
+
+    #[test]
+    // 真实 fixture：胶合形 -R/ucrt64/lib 剥除，其余 token 全保 /
+    // real fixture: the glued -R/ucrt64/lib drops, every other token survives
+    fn strips_real_zvbi_ucrt64() {
+        let out = strip_rpath_flags(ZVBI_UCRT64);
+        assert!(
+            !out.split_whitespace()
+                .any(|t| t == "-R" || t.starts_with("-R/"))
+        );
+        let libs = out.lines().find(|l| l.starts_with("Libs:")).unwrap();
+        for tok in [
+            "-L${libdir}",
+            "-lzvbi",
+            "-lpthread",
+            "-lws2_32",
+            "-L/ucrt64/lib",
+            "-liconv",
+        ] {
+            assert!(libs.split_whitespace().any(|t| t == tok), "lost {tok}");
+        }
+        // 非目标行字节级原样 / non-target lines stay byte-identical
+        assert!(out.contains("Version: 0.2.47\n"));
+        assert!(out.contains("Cflags: -I${includedir}\n"));
+    }
+
+    #[test]
+    // 一行两处胶合 -R 全部剥除 / both glued -R tokens in one line drop
+    fn strips_real_zvbi_clangarm64_twice() {
+        let out = strip_rpath_flags(ZVBI_CLANGARM64);
+        assert!(!out.contains("-R/clangarm64"));
+        assert!(out.contains("-lintl") && out.contains("-lpng"));
+    }
+
+    #[test]
+    // 分离写法：独立 -R 连吞紧随的路径参数 / split spelling: a
+    // standalone -R swallows the path argument right after it
+    fn strips_standalone_with_path() {
+        let out = strip_rpath_flags("Libs: -lzvbi -R /ucrt64/lib -lm\n");
+        assert_eq!(out, "Libs: -lzvbi -lm\n");
+    }
+
+    #[test]
+    // 独立 -R 后非路径：只丢旗标本身（异常输入的保守处理）/
+    // standalone -R before a non-path: only the flag itself drops
+    fn strips_standalone_without_path() {
+        let out = strip_rpath_flags("Libs: -lzvbi -R -lm\n");
+        assert_eq!(out, "Libs: -lzvbi -lm\n");
+    }
+
+    #[test]
+    // -R${libdir} 变量胶合形 / the -R${libdir} variable-glued form
+    fn strips_variable_glued() {
+        let out = strip_rpath_flags("Libs.private: -R${libdir} -liconv\n");
+        assert_eq!(out, "Libs.private: -liconv\n");
+    }
+
+    #[test]
+    // clang -Rpass 系列与 -R 开头的其他合法旗标不受影响 / clang's
+    // -Rpass family and other legitimate -R-prefixed flags survive
+    fn keeps_clang_remark_flags() {
+        let input = "Cflags: -O2 -Rpass=inline -Rpass-analysis=licm -Rno-pass-inline -I/inc\n";
+        assert_eq!(strip_rpath_flags(input), input);
+    }
+
+    #[test]
+    // 幂等：二次剥除不再变化 / idempotent: a second pass changes nothing
+    fn idempotent() {
+        let once = strip_rpath_flags(ZVBI_UCRT64);
+        assert_eq!(strip_rpath_flags(&once), once);
+    }
+
+    #[test]
+    // 健康行字节级原样（空白不重组）/ healthy lines pass through
+    // byte-identical (whitespace is not regrouped)
+    fn healthy_untouched() {
+        let input = "Libs:  -L/a  -lzvbi   -lm\n";
+        assert_eq!(strip_rpath_flags(input), input);
+    }
+
+    #[test]
+    // 非 Libs/Cflags 键行不动 / non-Libs/Cflags key lines untouched
+    fn other_keys_untouched() {
+        let input = "Requires: -R/ucrt64/lib\nName: -R\n";
+        assert_eq!(strip_rpath_flags(input), input);
+    }
+
+    #[test]
+    // 无尾换行的末行同样处理 / the final line without a trailing
+    // newline is processed too
+    fn no_trailing_newline() {
+        let out = strip_rpath_flags("Libs: -lz -R/x");
+        assert_eq!(out, "Libs: -lz");
+    }
+}
+
+#[cfg(test)]
+mod heal_line_tests {
+    //! heal_key_line 集成链测试：-R 剥除经 extras 公共关口生效 /
+    //! heal_key_line chain integration: -R stripping through the
+    //! shared extras gate
+    use super::heal_key_line;
+
+    #[test]
+    // 键行级集成：含 -R 的 Libs 行经公共链剥净 / line-level
+    // integration: an -R-carrying Libs line comes out clean
+    fn chain_strips_rpath() {
+        assert_eq!(
+            heal_key_line("Libs: -lzvbi -lm -R/ucrt64/lib"),
+            "Libs: -lzvbi -lm"
+        );
+    }
+
+    #[test]
+    // 健康键行经链字节级原样 / a healthy key line passes the chain
+    // byte-identical
+    fn chain_healthy_untouched() {
+        let l = "Libs:  -L/a   -lzvbi -lm";
+        assert_eq!(heal_key_line(l), l);
+    }
 }

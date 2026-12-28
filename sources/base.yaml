@@ -40,13 +40,13 @@ ffmpeg:
 
 zlib:
   git: https://github.com/madler/zlib.git
-  pin: a28e8d5acad59823917e4e556a87584a803ac15e  # default branch develop HEAD CI-green
+  pin: 3a4e51569cbdf19726935cd308e69d395d051935  # branch develop HEAD CI-green
 bzip2:
   archive: https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz
   sha256: ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269
 lzma:
   git: https://github.com/tukaani-project/xz.git
-  pin: c308e9f27201300fd042d3e7324a21e55c25852f  # default branch master HEAD CI-green
+  pin: 59fe283691c0d18793e3aad43cdf45ea700a3972  # branch master HEAD CI-green
 iconv:
   archive: https://ftp.gnu.org/gnu/libiconv/libiconv-1.19.tar.gz
   sha256: 88dd96a8c0464eca144fc791ae60cd31cd8ee78321e67397e25fc095c4a19aa6

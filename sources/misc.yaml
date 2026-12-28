@@ -14,14 +14,14 @@ fdk-aac:                   # libfdk-aac
   pin: ec82feb39662ac77e24ee9b324d5962e91bc79c5  # default branch master HEAD CI-green
 openssl:
   git: https://github.com/openssl/openssl.git
-  pin: 2f4e3a5fec05394068cfa7379890ab552483a8a6  # default branch master HEAD CI red or still running — fallback tag openssl-4.1.0
+  pin: e6d19b7ea82019f3b12f1dc6c291e4d7bda36e39  # branch master HEAD CI red or still running — fallback tag openssl-4.1.1
 # mbedtls 的源在 common.yaml——它是 libssh 的 crypto 后端（真依赖），
 # 与"特性 mbedtls: disable"是两回事 / mbedtls's source lives in
 # common.yaml — it's libssh's crypto backend (a real dependency), which
 # is a different matter from the `mbedtls: disable` feature
 gcrypt:
   git: https://github.com/gpg/libgcrypt.git
-  pin: 9a53b01742be48c50c3f4340b8e839010bc55d92  # default branch master HEAD no CI found — fallback tag libgcrypt-1.12.4
+  pin: d0aa72e24911a06b16bac41af4add878d136e941  # branch master HEAD no CI found — fallback tag libgcrypt-1.12.5
 schannel: {}               # Windows SDK 组件，无独立仓库 / part of the Windows SDK, no standalone repo
 libjack:
   git: https://github.com/jackaudio/jack2.git
@@ -38,19 +38,19 @@ cuda-nvcc: {}              # NVIDIA CUDA Toolkit 组件，无独立公开仓库 
 decklink: {}               # Blackmagic 闭源 SDK，无公开源码地址 / proprietary SDK, no public source
 libklvanc:
   git: https://github.com/stoth68000/libklvanc.git
-  pin: 0177f4a4f4a46d4a7760b6f297edd9ef29e59f7d  # default branch master HEAD no CI found — fallback tag vid.obe.1.7.0
+  pin: 8fa916b6a57905177b69168bd969b664a89fd724  # branch master HEAD CI-green
 libsmbclient:
   git: https://gitlab.com/samba-team/samba.git
-  pin: 02e8e3f93f4af787bcb3389cbff9e22e74567eb2  # default branch master HEAD CI red or still running — fallback tag samba-4.25.1
+  pin: fe1adbd389a17a357db4fdc6980ff443a62ee0ce  # branch master HEAD no CI found — fallback tag samba-4.25.4
 libmfx:
   git: https://github.com/Intel-Media-SDK/MediaSDK.git
   lock: 7a72de33a15d6e7cdb842b12b901a003f7154f0a  # upstream stalled (HEAD ~2023) — locked at final resolution / 上游停滞——锁定终态
 libopenvino:
   git: https://github.com/openvinotoolkit/openvino.git
-  pin: 99c81491cc302313c8937d3533c4fb6458b54e7a  # default branch master HEAD CI red or still running — fallback tag 2026.4.0
+  pin: f36b4c17f38cabca6d928606a1a0c996698fa5eb  # branch master HEAD CI red or still running — fallback tag 2026.5.0
 libtensorflow:
   git: https://github.com/tensorflow/tensorflow.git
-  pin: a481b10260dfdf833a1b16007eead49c1d7febf3  # default branch master HEAD CI red or still running — fallback tag v2.21.0
+  pin: fde59a78b2b7d95140bcbec4d704db5e07739a1a  # branch master HEAD CI red or still running — fallback tag v2.22.1
 libtorch:
   git: https://github.com/pytorch/pytorch.git
   pin: 173368cb6349c5cf5ecd3399f7953cc12d207769  # default branch main HEAD CI red or still running — fallback tag flight_5.3
